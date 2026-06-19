@@ -1,0 +1,76 @@
+<div class="sidebar-wrapper">
+    <div class="sidebar-header">
+        <span>BiblioFront</span>
+    </div>
+    <nav class="sidebar-nav">
+        <NavLink class="sidebar-link" href="" Match="NavLinkMatch.All">
+            <span>Inicio</span>
+        </NavLink>
+        <NavLink class="sidebar-link" href="libros">
+            <span>Libros</span>
+        </NavLink>
+        <NavLink class="sidebar-link" href="prestamos">
+            <span>Préstamos</span>
+        </NavLink>
+        <NavLink class="sidebar-link" href="consulta">
+            <span>Consulta Libros</span>
+        </NavLink>
+        <NavLink class="sidebar-link" href="lectores">
+            <span>Lectores</span>
+        </NavLink>
+    </nav>
+</div>
+<style>
+    .sidebar-wrapper {
+        width: 220px;
+        min-height: 100vh;
+        background-color: #1e1e1e;
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 100;
+        box-shadow: 2px 0 8px rgba(0,0,0,0.4);
+    }
+
+    .sidebar-header {
+        padding: 1.2rem 1.5rem;
+        font-size: 1.1rem;
+        font-weight: bold;
+        color: #ffffff;
+        border-bottom: 1px solid #333;
+        background-color: #111;
+    }
+
+    .sidebar-nav {
+        display: flex;
+        flex-direction: column;
+        padding: 1rem 0;
+    }
+
+    .sidebar-link {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.75rem 1.5rem;
+        color: #cccccc;
+        text-decoration: none;
+        font-size: 0.95rem;
+        transition: background 0.2s, color 0.2s;
+        border-left: 3px solid transparent;
+    }
+
+        .sidebar-link:hover {
+            background-color: #2d2d2d;
+            color: #ffffff;
+            border-left: 3px solid #6c9fff;
+        }
+
+        .sidebar-link.active {
+            background-color: #2d2d2d;
+            color: #ffffff;
+            border-left: 3px solid #6c9fff;
+            font-weight: 600;
+        }
+</style>

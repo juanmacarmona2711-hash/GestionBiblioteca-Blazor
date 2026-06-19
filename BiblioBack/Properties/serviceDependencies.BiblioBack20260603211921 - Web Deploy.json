@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "mssql1": {
+      "serviceConnectorResourceId": "/subscriptions/[parameters('subscriptionId')]/resourcegroups/[parameters('serviceConnectorResourceGroupName')]/providers/Microsoft.Web/sites/BiblioBack20260603211921/providers/Microsoft.ServiceLinker/linkers/ConnectionStringsLocalConnection1_91D3683910",
+      "secretStore": "AzureAppSettings",
+      "resourceId": "/subscriptions/[parameters('subscriptionId')]/resourceGroups/[parameters('resourceGroupName')]/providers/Microsoft.Sql/servers/biblioback20260603211921/databases/biblioback-server",
+      "type": "mssql.azure",
+      "connectionId": "ConnectionStrings:LocalConnection1",
+      "dynamicId": null
+    }
+  }
+}

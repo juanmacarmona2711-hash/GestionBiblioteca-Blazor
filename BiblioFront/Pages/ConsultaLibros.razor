@@ -1,0 +1,88 @@
+@page "/consulta"
+@inject IRepositorio Repositorio
+
+<PageTitle>Consulta de Libros</PageTitle>
+
+<h3 class="text-center mt-4"> Consulta de Libros</h3>
+
+<div class="row justify-content-center mb-4">
+    <div class="col-md-6">
+        <div class="input-group">
+            <input type="text" class="form-control" placeholder="Buscar por título o código..." @bind="textoBusqueda" @oninput="Filtrar" />
+            <button class="btn btn-outline-secondary" @onclick="Limpiar"> Limpiar</button>
+        </div>
+    </div>
+</div>
+
+@if (todos is null)
+{
+    <div class="text-center"><div class="spinner-border text-info" role="status"></div><p>Cargando libros...</p></div>
+}
+else if (!resultados.Any())
+{
+    <div class="alert alert-warning text-center">No se encontraron libros con ese criterio.</div>
+}
+else
+{
+    <div class="row g-3 justify-content-center">
+        @foreach (var libro in resultados)
+        {
+            <div class="col-md-3">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body text-center">
+                        <div class="display-4 mb-2"></div>
+                        <h6 class="card-title fw-bold">@libro.Titulo</h6>
+                        <p class="card-text text-muted small"> @libro.Autor</p>
+                        <p class="card-text"><small>Código: <strong>@libro.Codigo</strong></small></p>
+                        <span class="badge @(libro.Estado == "Disponible" ? "bg-success" : "bg-warning text-dark")">
+                            @libro.Estado
+                        </span>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<Libro>? todos;
+    private List<Libro> resultados = new();
+    private string textoBusqueda = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            todos = await Repositorio.GetAsync<List<Libro>>("api/libros");
+        }
+        catch
+        {
+            todos = new();
+        }
+        resultados = todos ?? new();
+    }
+
+    private void Filtrar(ChangeEventArgs e)
+    {
+        textoBusqueda = e.Value?.ToString() ?? string.Empty;
+        Aplicar();
+    }
+
+    private void Aplicar()
+    {
+        if (todos is null) return;
+        if (string.IsNullOrWhiteSpace(textoBusqueda))
+        {
+            resultados = todos;
+            return;
+        }
+        var q = textoBusqueda.Trim().ToLower();
+        resultados = todos.Where(l =>
+            l.Titulo.ToLower().Contains(q) ||
+            l.Codigo.ToString().Contains(q) ||
+            l.Autor.ToLower().Contains(q)
+        ).ToList();
+    }
+
+    private void Limpiar() { textoBusqueda = string.Empty; resultados = todos ?? new(); }
+}

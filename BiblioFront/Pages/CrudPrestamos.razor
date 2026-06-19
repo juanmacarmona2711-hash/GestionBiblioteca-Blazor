@@ -1,0 +1,351 @@
+@page "/prestamos"
+@using BiblioConector.DTOs
+@using BiblioConector.Entidades
+@inject IRepositorio Repositorio
+
+<PageTitle>Préstamos</PageTitle>
+
+<div class="container mt-4">
+    <h3 class="text-white text-center mb-4">Gestión de Préstamos</h3>
+
+    <div class="d-flex justify-content-end mb-3">
+        <button class="btn btn-primary" @onclick="MostrarFormulario">
+            Nuevo Préstamo
+        </button>
+    </div>
+
+    @if (mostrarAlerta)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @mensajeAlerta
+            <button type="button" class="btn-close" @onclick="() => mostrarAlerta = false"></button>
+        </div>
+    }
+    @if (errorMensaje != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @errorMensaje
+            <button type="button" class="btn-close" @onclick="() => errorMensaje = null"></button>
+        </div>
+    }
+
+    @if (prestamos is null)
+    {
+        <div class="text-center my-4">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="text-white mt-2">Cargando préstamos...</p>
+        </div>
+    }
+    else if (!prestamos.Any())
+    {
+        <div class="alert alert-info text-center">No hay préstamos registrados.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-dark table-striped table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Lector</th>
+                        <th>Libro</th>
+                        <th>Fecha Préstamo</th>
+                        <th>Fecha Devolución</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var (p, i) in prestamos.Select((p, i) => (p, i + 1)))
+                    {
+                        <tr class="@(p.EstadoPrestamo == "Reintegrado" ? "text-muted" : "")">
+                            <td>@i</td>
+                            <td>@p.NombreLector</td>
+                            <td>@p.TituloLibro</td>
+
+                            <td>
+                                @(DateTime.TryParse(p.FechaPrestamo.ToString(), out var fP) ? fP.ToString("dd/MM/yyyy") : "—")
+                            </td>
+
+                            <td>
+                                @(p.FechaDevolucion.HasValue && DateTime.TryParse(p.FechaDevolucion.Value.ToString(), out var fD)
+                                    ? fD.ToString("dd/MM/yyyy")
+                                    : "—")
+                            </td>
+
+                            <td>
+                                <span class="badge @(p.EstadoPrestamo == "Activo" ? "bg-success" : "bg-secondary")">
+                                    @p.EstadoPrestamo
+                                </span>
+                            </td>
+                            <td>
+                                @if (p.EstadoPrestamo == "Activo")
+                                {
+                                    <button class="btn btn-success btn-sm me-1"
+                                            @onclick="() => ConfirmarReintegro(p)"
+                                            title="Marcar como devuelto">
+                                        Reintegrar
+                                    </button>
+                                }
+                                <button class="btn btn-info btn-sm me-1 text-white"
+                                        @onclick="() => Editar(p)"
+                                        title="Editar préstamo">
+                                    Editar
+                                </button>
+                                <button class="btn btn-danger btn-sm"
+                                        @onclick="() => ConfirmarEliminar(p)"
+                                        title="Eliminar registro">
+                                    Eliminar
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex gap-3 mt-2">
+            <span class="badge bg-success">Activos: @prestamos.Count(p => p.EstadoPrestamo == "Activo")</span>
+            <span class="badge bg-secondary">Reintegrados: @prestamos.Count(p => p.EstadoPrestamo == "Reintegrado")</span>
+        </div>
+    }
+</div>
+
+@if (mostrarFormulario)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.7); backdrop-filter: blur(2px);">
+        <div class="modal-dialog">
+            <div class="modal-content bg-dark text-white" style="border: 1px solid #333;">
+                <div class="modal-header bg-primary text-white" style="border-bottom: 1px solid #444;">
+                    <h5 class="modal-title">@(modoEdicion ? " Editar Préstamo" : " Nuevo Préstamo")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="Cancelar"></button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="prestamoActual" OnValidSubmit="Guardar">
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Identificación del Lector: <span class="text-danger">*</span></label>
+                            <InputNumber class="form-control bg-secondary text-white" @bind-Value="prestamoActual.IdentificacionLector" placeholder="Ej: 1001" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Libro: <span class="text-danger">*</span></label>
+                            @if (!modoEdicion)
+                            {
+                                <InputSelect class="form-select bg-secondary text-white" @bind-Value="prestamoActual.CodigoLibro">
+                                    <option value="0">-- Seleccione un libro disponible --</option>
+                                    @foreach (var lb in librosDisponibles ?? new())
+                                    {
+                                        <option value="@lb.Codigo">[@lb.Codigo] @lb.Titulo — @lb.Autor</option>
+                                    }
+                                </InputSelect>
+                                @if (librosDisponibles != null && !librosDisponibles.Any())
+                                {
+                                    <div class="alert alert-warning mt-1 p-2 small">
+                                        No hay libros disponibles en este momento.
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <input class="form-control bg-secondary text-white" value="@prestamoActual.CodigoLibro" disabled />
+                                <small class="text-muted">No se puede cambiar el libro en edición.</small>
+                            }
+                        </div>
+
+                        @if (modoEdicion)
+                        {
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Estado:</label>
+                                <InputSelect class="form-select bg-secondary text-white" @bind-Value="prestamoActual.EstadoPrestamo">
+                                    <option value="Activo">Activo</option>
+                                    <option value="Reintegrado">Reintegrado</option>
+                                </InputSelect>
+                            </div>
+                        }
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <button type="submit" class="btn btn-success"> Guardar</button>
+                            <button type="button" class="btn btn-secondary" @onclick="Cancelar"> Cancelar</button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (prestamoAReintegrar != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.7); backdrop-filter: blur(2px);">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content bg-dark text-white" style="border: 1px solid #333;">
+                <div class="modal-header bg-success text-white" style="border-bottom: 1px solid #444;">
+                    <h5 class="modal-title"> Confirmar Reintegro</h5>
+                </div>
+                <div class="modal-body text-center">
+                    <p>¿Marcar como devuelto el libro <strong>@prestamoAReintegrar.TituloLibro</strong>?</p>
+                    <p class="text-muted small">Fecha de devolución: <strong>@DateTime.Today.ToString("dd/MM/yyyy")</strong></p>
+                </div>
+                <div class="modal-footer" style="border-top: 1px solid #444;">
+                    <button class="btn btn-success" @onclick="EjecutarReintegro"> Confirmar</button>
+                    <button class="btn btn-secondary" @onclick="() => prestamoAReintegrar = null">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (prestamoAEliminar != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.7); backdrop-filter: blur(2px);">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content bg-dark text-white" style="border: 1px solid #333;">
+                <div class="modal-header bg-danger text-white" style="border-bottom: 1px solid #444;">
+                    <h5 class="modal-title"> Confirmar Eliminación</h5>
+                </div>
+                <div class="modal-body">
+                    <p>¿Eliminar el préstamo de <strong>@prestamoAEliminar.TituloLibro</strong> a <strong>@prestamoAEliminar.NombreLector</strong>?</p>
+                    @if (prestamoAEliminar.EstadoPrestamo == "Activo")
+                    {
+                        <div class="alert alert-warning p-2 small">
+                            El préstamo está activo. Al eliminarlo el libro quedará disponible.
+                        </div>
+                    }
+                </div>
+                <div class="modal-footer" style="border-top: 1px solid #444;">
+                    <button class="btn btn-danger" @onclick="EjecutarEliminar"> Sí, eliminar</button>
+                    <button class="btn btn-secondary" @onclick="() => prestamoAEliminar = null">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<PrestamoDto>? prestamos;
+    private List<Libro>? librosDisponibles;
+    private Prestamo prestamoActual = new();
+    private PrestamoDto? prestamoAReintegrar;
+    private PrestamoDto? prestamoAEliminar;
+    private bool mostrarFormulario = false;
+    private bool modoEdicion = false;
+    private string? mensajeAlerta;
+    private bool mostrarAlerta = false;
+    private string? errorMensaje;
+
+    protected override async Task OnInitializedAsync() => await Cargar();
+
+    private async Task Cargar()
+    {
+        try
+        {
+            prestamos = await Repositorio.GetAsync<List<PrestamoDto>>("api/prestamos");
+            var todosLibros = await Repositorio.GetAsync<List<Libro>>("api/libros");
+            librosDisponibles = todosLibros?.Where(l => l.Estado == "Disponible").ToList() ?? new();
+        }
+        catch (Exception ex)
+        {
+            errorMensaje = $"Error al cargar datos: {ex.Message}";
+            prestamos = new();
+        }
+    }
+
+    private void MostrarFormulario()
+    {
+        prestamoActual = new Prestamo
+        {
+            FechaPrestamo = DateTime.Today,
+            EstadoPrestamo = "Activo"
+        };
+        modoEdicion = false;
+        mostrarFormulario = true;
+        errorMensaje = null;
+    }
+
+    private void Editar(PrestamoDto p)
+    {
+        prestamoActual = new Prestamo
+        {
+            IdPrestamo = p.IdPrestamo,
+            IdentificacionLector = p.IdentificacionLector,
+            CodigoLibro = p.CodigoLibro,
+            FechaPrestamo = p.FechaPrestamo,
+            FechaDevolucion = p.FechaDevolucion,
+            EstadoPrestamo = p.EstadoPrestamo
+        };
+        modoEdicion = true;
+        mostrarFormulario = true;
+        errorMensaje = null;
+    }
+
+    private void ConfirmarReintegro(PrestamoDto p) => prestamoAReintegrar = p;
+    private void ConfirmarEliminar(PrestamoDto p) => prestamoAEliminar = p;
+
+    private async Task EjecutarReintegro()
+    {
+        if (prestamoAReintegrar is null) return;
+        try
+        {
+            var entidad = new Prestamo
+            {
+                IdPrestamo = prestamoAReintegrar.IdPrestamo,
+                IdentificacionLector = prestamoAReintegrar.IdentificacionLector,
+                CodigoLibro = prestamoAReintegrar.CodigoLibro,
+                FechaPrestamo = prestamoAReintegrar.FechaPrestamo,
+                FechaDevolucion = DateTime.Today,
+                EstadoPrestamo = "Reintegrado"
+            };
+            await Repositorio.PutAsync($"api/prestamos/{entidad.IdPrestamo}", entidad);
+            await Cargar();
+            mensajeAlerta = $" '{prestamoAReintegrar.TituloLibro}' reintegrado exitosamente.";
+            mostrarAlerta = true;
+            prestamoAReintegrar = null;
+        }
+        catch (Exception ex) { errorMensaje = ex.Message; prestamoAReintegrar = null; }
+    }
+
+    private async Task EjecutarEliminar()
+    {
+        if (prestamoAEliminar is null) return;
+        try
+        {
+            await Repositorio.DeleteAsync($"api/prestamos/{prestamoAEliminar.IdPrestamo}");
+            await Cargar();
+            mensajeAlerta = "Préstamo eliminado.";
+            mostrarAlerta = true;
+            prestamoAEliminar = null;
+        }
+        catch (Exception ex) { errorMensaje = ex.Message; prestamoAEliminar = null; }
+    }
+
+    private async Task Guardar()
+    {
+        if (prestamoActual.IdentificacionLector == 0)
+        {
+            errorMensaje = "Ingresa la identificación del lector.";
+            return;
+        }
+        if (prestamoActual.CodigoLibro == 0 && !modoEdicion)
+        {
+            errorMensaje = "Selecciona un libro.";
+            return;
+        }
+        try
+        {
+            if (modoEdicion)
+                await Repositorio.PutAsync($"api/prestamos/{prestamoActual.IdPrestamo}", prestamoActual);
+            else
+                await Repositorio.PostAsync("api/prestamos", prestamoActual);
+
+            await Cargar();
+            mostrarFormulario = false;
+            mensajeAlerta = modoEdicion ? "Préstamo actualizado." : "Préstamo registrado exitosamente.";
+            mostrarAlerta = true;
+            errorMensaje = null;
+        }
+        catch (Exception ex) { errorMensaje = $"Error: {ex.Message}"; }
+    }
+
+    private void Cancelar() { mostrarFormulario = false; errorMensaje = null; }
+}

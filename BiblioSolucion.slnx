@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="BiblioConector/BiblioConector.csproj" />
+  <Project Path="BiblioBack/BiblioBack.csproj" />
+  <Project Path="BiblioFront/BiblioFront.csproj" />
+</Solution>

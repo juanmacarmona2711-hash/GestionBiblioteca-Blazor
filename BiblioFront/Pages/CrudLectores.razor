@@ -1,0 +1,165 @@
+﻿@page "/lectores"
+@using BiblioConector.Entidades
+@inject IRepositorio Repositorio
+
+<div class="container mt-4">
+    <h3 class="text-white mb-4">Gestión de Lectores</h3>
+
+    <div class="card bg-dark text-white p-4 mb-4" style="border: 1px solid #333;">
+        <h5>@(isEditing ? "Editar Lector" : "Nuevo Lector")</h5>
+        <hr style="border-color: #444;" />
+
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <label class="form-label">Identificación (Cédula)</label>
+                <input type="number" class="form-control bg-secondary text-white" @bind="lectorActual.Identificacion" disabled="@isEditing" placeholder="Ej: 1001" />
+            </div>
+            <div class="col-md-5 mb-3">
+                <label class="form-label">Nombre Completo</label>
+                <input type="text" class="form-control bg-secondary text-white" @bind="lectorActual.Nombre" placeholder="Ej: Juan Manuel" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Teléfono</label>
+                <input type="text" class="form-control bg-secondary text-white" @bind="lectorActual.Telefono" placeholder="Ej: 3123456789 (Opcional)" />
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger mt-2">@mensajeError</div>
+        }
+        @if (mostrarAlerta)
+        {
+            <div class="alert alert-success alert-dismissible fade show mt-2">
+                @mensajeAlerta
+                <button type="button" class="btn-close" @onclick="() => mostrarAlerta = false"></button>
+            </div>
+        }
+
+        <div class="mt-2">
+            <button class="btn btn-success me-2" @onclick="GuardarLector">Guardar</button>
+            <button class="btn btn-secondary" @onclick="LimpiarFormulario">Cancelar</button>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-dark table-striped table-hover">
+            <thead>
+                <tr>
+                    <th>Identificación</th>
+                    <th>Nombre</th>
+                    <th>Tipo</th>
+                    <th>Teléfono</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (lectores is null)
+                {
+                    <tr>
+                        <td colspan="5" class="text-center">Cargando lectores...</td>
+                    </tr>
+                }
+                else if (!lectores.Any())
+                {
+                    <tr>
+                        <td colspan="5" class="text-center">No hay lectores registrados.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var lec in lectores)
+                    {
+                        <tr>
+                            <td>@lec.Identificacion</td>
+                            <td>@lec.Nombre</td>
+                            <td>@lec.Tipo</td>
+                            <td>@(string.IsNullOrEmpty(lec.Telefono) ? "No asignado" : lec.Telefono)</td>
+                            <td>
+                                <button class="btn btn-info btn-sm me-2 text-white" @onclick="() => SeleccionarLector(lec)">Editar</button>
+                                <button class="btn btn-danger btn-sm" @onclick="() => EliminarLector(lec.Identificacion)">Eliminar</button>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private List<Lector>? lectores;
+    private Lector lectorActual = new() { Tipo = "Estudiante" };
+    private bool isEditing = false;
+    private string mensajeError = string.Empty;
+    private string? mensajeAlerta;
+    private bool mostrarAlerta = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await CargarLectores();
+        }
+        catch (Exception ex) { mensajeError = $"Error al conectar con el API: {ex.Message}"; lectores = new(); }
+    }
+
+    private async Task CargarLectores() =>
+        lectores = await Repositorio.GetAsync<List<Lector>>("api/Lectores");
+
+    private async Task GuardarLector()
+    {
+        if (lectorActual.Identificacion <= 0 || string.IsNullOrWhiteSpace(lectorActual.Nombre))
+        {
+            mensajeError = "Por favor, llene los campos obligatorios (Identificación y Nombre).";
+            return;
+        }
+
+        try
+        {
+            if (isEditing)
+                await Repositorio.PutAsync($"api/Lectores/{lectorActual.Identificacion}", lectorActual);
+            else
+                await Repositorio.PostAsync("api/Lectores", lectorActual);
+
+            await CargarLectores();
+            mensajeAlerta = isEditing ? "Lector actualizado exitosamente." : "Lector agregado exitosamente.";
+            mostrarAlerta = true;
+            LimpiarFormulario();
+        }
+        catch (Exception ex) { mensajeError = $"Ocurrió un error inesperado: {ex.Message}"; }
+    }
+
+    private void SeleccionarLector(Lector lector)
+    {
+        lectorActual = new Lector
+        {
+            Identificacion = lector.Identificacion,
+            Nombre = lector.Nombre,
+            Tipo = lector.Tipo,
+            Telefono = lector.Telefono
+        };
+        isEditing = true;
+        mensajeError = string.Empty;
+        mostrarAlerta = false;
+    }
+
+    private async Task EliminarLector(int id)
+    {
+        try
+        {
+            await Repositorio.DeleteAsync($"api/Lectores/{id}");
+            await CargarLectores();
+            mensajeAlerta = "Lector eliminado exitosamente.";
+            mostrarAlerta = true;
+        }
+        catch (Exception ex) { mensajeError = $"Error al eliminar: {ex.Message}"; }
+    }
+
+    private void LimpiarFormulario()
+    {
+        lectorActual = new Lector { Tipo = "Estudiante", Telefono = string.Empty };
+        isEditing = false;
+        mensajeError = string.Empty;
+    }
+}

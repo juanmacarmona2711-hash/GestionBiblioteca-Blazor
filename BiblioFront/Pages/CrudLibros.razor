@@ -1,0 +1,276 @@
+@page "/libros"
+@inject IRepositorio Repositorio
+
+<PageTitle>Libros</PageTitle>
+
+<h3 class="text-center mt-4"> Gestión de Libros</h3>
+
+<div class="d-flex justify-content-end mb-3">
+    <button class="btn btn-primary" @onclick="MostrarFormulario">
+        Agregar Libro
+    </button>
+</div>
+
+@if (mostrarAlerta)
+{
+    <div class="alert alert-success alert-dismissible fade show">
+        @mensajeAlerta
+        <button type="button" class="btn-close" @onclick="() => mostrarAlerta = false"></button>
+    </div>
+}
+@if (errorMensaje != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show">
+        @errorMensaje
+        <button type="button" class="btn-close" @onclick="() => errorMensaje = null"></button>
+    </div>
+}
+
+@if (libros is null)
+{
+    <div class="text-center">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p>Cargando libros...</p>
+    </div>
+}
+else if (!libros.Any())
+{
+    <div class="alert alert-info text-center">No hay libros registrados. ¡Agrega el primero!</div>
+}
+else
+{
+    <table class="table table-striped table-hover align-middle">
+        <thead class="table-dark">
+            <tr>
+                <th>Código</th>
+                <th>Título</th>
+                <th>Autor</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var libro in libros)
+            {
+                <tr>
+                    <td>@libro.Codigo</td>
+                    <td><strong>@libro.Titulo</strong></td>
+                    <td>@libro.Autor</td>
+                    <td>
+                        <span class="badge @(libro.Estado == "Disponible" ? "bg-success" : "bg-warning text-dark")">
+                            @libro.Estado
+                        </span>
+                    </td>
+                    <td>
+                        <button class="btn btn-warning btn-sm me-1" @onclick="() => Editar(libro)">
+                            Editar
+                        </button>
+                        <button class="btn btn-danger btn-sm" @onclick="() => ConfirmarEliminar(libro)">
+                            Eliminar
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(modoEdicion ? " Editar Libro" : " Agregar Libro")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="Cancelar"></button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="libroActual" OnValidSubmit="Guardar">
+                        <DataAnnotationsValidator />
+
+                        @if (!modoEdicion)
+                        {
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Código: <span class="text-danger">*</span></label>
+                                <InputNumber class="form-control" @bind-Value="libroActual.Codigo" />
+                                <ValidationMessage For="@(() => libroActual.Codigo)" class="text-danger small" />
+                                <small class="text-muted">Número único del libro (ej: 106)</small>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Código:</label>
+                                <input class="form-control" value="@libroActual.Codigo" disabled />
+                            </div>
+                        }
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Título: <span class="text-danger">*</span></label>
+                            <InputText class="form-control" @bind-Value="libroActual.Titulo" placeholder="Ej: Cien Años de Soledad" />
+                            <ValidationMessage For="@(() => libroActual.Titulo)" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Autor: <span class="text-danger">*</span></label>
+                            <InputText class="form-control" @bind-Value="libroActual.Autor" placeholder="Ej: Gabriel García Márquez" />
+                            <ValidationMessage For="@(() => libroActual.Autor)" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Estado:</label>
+                            <InputSelect class="form-select" @bind-Value="libroActual.Estado"
+                                         @bind-Value:after="OnEstadoChanged">
+                                <option value="Disponible">Disponible</option>
+                                <option value="Prestado">Prestado</option>
+                            </InputSelect>
+                        </div>
+
+                        @if (libroActual.Estado == "Prestado" && modoEdicion)
+                        {
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Lector: <span class="text-danger">*</span></label>
+                                <select class="form-select" @bind="lectorSeleccionadoId">
+                                    <option value="0">-- Seleccione un lector --</option>
+                                    @foreach (var lector in lectores)
+                                    {
+                                        <option value="@lector.Identificacion">@lector.Nombre (@lector.Identificacion)</option>
+                                    }
+                                </select>
+                            </div>
+                        }
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <button type="submit" class="btn btn-success">
+                                Guardar
+                            </button>
+                            <button type="button" class="btn btn-secondary" @onclick="Cancelar">
+                                Cancelar
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (libroAEliminar != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title"> Confirmar</h5>
+                </div>
+                <div class="modal-body">
+                    <p>¿Eliminar el libro <strong>@libroAEliminar.Titulo</strong>?</p>
+                    @if (libroAEliminar.Estado == "Prestado")
+                    {
+                        <div class="alert alert-warning p-2 small"> Este libro está actualmente prestado.</div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-danger" @onclick="EjecutarEliminar"> Sí, eliminar</button>
+                    <button class="btn btn-secondary" @onclick="() => libroAEliminar = null">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Libro>? libros;
+    private List<Lector> lectores = new();
+    private int lectorSeleccionadoId = 0;
+    private Libro libroActual = new();
+    private Libro? libroAEliminar;
+    private bool mostrarFormulario = false;
+    private bool modoEdicion = false;
+    private string? mensajeAlerta;
+    private bool mostrarAlerta = false;
+    private string? errorMensaje;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await Cargar();
+            lectores = await Repositorio.GetAsync<List<Lector>>("api/lectores") ?? new();
+        }
+        catch (Exception ex) { errorMensaje = $"Error al conectar con el API: {ex.Message}"; libros = new(); }
+    }
+
+    private void OnEstadoChanged()
+    {
+        if (libroActual.Estado != "Prestado")
+            lectorSeleccionadoId = 0;
+    }
+
+    private async Task Cargar() =>
+        libros = await Repositorio.GetAsync<List<Libro>>("api/libros");
+
+    private void MostrarFormulario()
+    {
+        libroActual = new Libro { Estado = "Disponible" };
+        modoEdicion = false;
+        mostrarFormulario = true;
+        errorMensaje = null;
+    }
+
+    private void Editar(Libro l)
+    {
+        libroActual = new Libro { Codigo = l.Codigo, Titulo = l.Titulo, Autor = l.Autor, Estado = l.Estado };
+        lectorSeleccionadoId = 0;
+        modoEdicion = true;
+        mostrarFormulario = true;
+        errorMensaje = null;
+    }
+
+    private async Task Guardar()
+    {
+        if (modoEdicion && libroActual.Estado == "Prestado" && lectorSeleccionadoId == 0)
+        {
+            errorMensaje = "Debe seleccionar un lector para prestar el libro.";
+            return;
+        }
+
+        try
+        {
+            if (modoEdicion)
+            {
+                var url = libroActual.Estado == "Prestado"
+                    ? $"api/libros/{libroActual.Codigo}?lectorId={lectorSeleccionadoId}"
+                    : $"api/libros/{libroActual.Codigo}";
+                await Repositorio.PutAsync(url, libroActual);
+            }
+            else
+                await Repositorio.PostAsync("api/libros", libroActual);
+
+            await Cargar();
+            mostrarFormulario = false;
+            mensajeAlerta = modoEdicion ? "Libro actualizado exitosamente." : "Libro agregado exitosamente.";
+            mostrarAlerta = true;
+            errorMensaje = null;
+        }
+        catch (Exception ex) { errorMensaje = $"Error al guardar: {ex.Message}"; }
+    }
+
+    private void ConfirmarEliminar(Libro l) => libroAEliminar = l;
+
+    private async Task EjecutarEliminar()
+    {
+        if (libroAEliminar is null) return;
+        try
+        {
+            await Repositorio.DeleteAsync($"api/libros/{libroAEliminar.Codigo}");
+            await Cargar();
+            mensajeAlerta = $"Libro '{libroAEliminar.Titulo}' eliminado.";
+            mostrarAlerta = true;
+            libroAEliminar = null;
+        }
+        catch (Exception ex) { errorMensaje = $"Error al eliminar: {ex.Message}"; libroAEliminar = null; }
+    }
+
+    private void Cancelar() { mostrarFormulario = false; errorMensaje = null; }
+}
